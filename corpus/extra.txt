@@ -1,0 +1,63 @@
+The banyan tree is one organism that looks like a forest.
+Many roots hold up a single canopy of leaves.
+A network of shared machines can behave like one powerful computer.
+Idle GPUs across the world form a vast sleeping supercomputer.
+When the owners sleep, the machines can still think.
+Every GPU is a small engine of reasoning waiting for a task.
+The coordinator assigns work to the fastest available worker.
+Workers contribute compute and earn points for verified effort.
+A fast GPU earns more than a slow machine because useful work is measured, not time.
+Points are earned by verified computation and spent on artificial intelligence.
+The loop is simple: contribute compute, earn points, spend points, use intelligence.
+Verification makes cheating expensive and honesty profitable.
+A worker that returns garbage is caught by re-execution of sampled steps.
+The fingerprint of an honest computation matches the reference model.
+Fraudulent workers lose their reputation and their pending rewards.
+Reputation grows slowly through many verified jobs.
+Trust is earned in drops and lost in buckets.
+The scheduler assembles a cluster of machines for every large model.
+Pipeline parallelism splits the layers of a model across machines.
+Each stage receives activations from the previous stage and sends results forward.
+The activations travel across the internet as small tensors of bytes.
+Latency is the tax that distance collects on every token.
+Bandwidth is the river that carries the tensors between workers.
+Microbatching keeps the pipeline full and the machines busy.
+A mixture of experts routes each token to the expert that owns its context.
+Expert parallelism sends only the active slices across the wire.
+Sparse models travel light and think deep.
+Quantization shrinks the weights so more machines can host the model.
+A four bit model fits where a sixteen bit model cannot.
+The scheduler prefers the cheapest topology that fits the request.
+Small models run on a single machine and feel instant.
+Large models flow through clusters of machines in a pipeline.
+Huge models wander across the swarm, slow but free, paid in patience.
+Heterogeneous hardware is normalized by a common unit of compute.
+The compute unit counts useful floating point operations, not hours online.
+A worker earns nothing for idling and everything for verified work.
+The price of a request follows the cost of the computation it needs.
+A short answer costs little and a long video costs a fortune.
+The ledger remembers every mint and every burn in an unbroken chain.
+Each entry is hashed to the previous entry like links in a chain.
+Tampering with the ledger breaks the chain for everyone to see.
+Escrow holds the payment until verification clears the result.
+Users pay only for verified output and workers are paid only after proof.
+The burn of demand balances the mint of supply in a closed loop.
+Utilization drives the governors that keep the economy honest.
+When demand rises, prices rise and new suppliers arrive.
+When supply exceeds demand, emissions cool and the loop survives.
+The network grows because contribution is rewarded with access.
+Access to intelligence becomes a right that is earned by sharing hardware.
+A student with a gaming laptop can pay for essays with silicon instead of money.
+A studio with idle render farms funds its own generative tools.
+The machines dream while their owners sleep and wake to find points in their balance.
+Every token of output is a small miracle of coordination.
+Thousands of strangers cooperate without trusting each other.
+The protocol replaces trust with verification and verification with incentives.
+Failure is normal so the system practices recovery every day.
+When a worker dies mid sentence, another worker finishes the thought.
+The cache of the conversation streams to the replacement in moments.
+Reliability is engineered through redundancy, checkpoints, and retries.
+The hardest problem is not intelligence but coordination.
+Coordination over ordinary internet connections demands patience and honesty.
+The future is a forest of machines that thinks like one giant mind.
+Share your silicon and the network will share its intelligence.
