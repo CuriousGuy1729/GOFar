@@ -23,13 +23,9 @@ sys.path.insert(0, str(BASE))
 
 
 def build_corpus() -> None:
-    data = BASE / "data"
-    data.mkdir(exist_ok=True)
-    parts = []
-    for p in [BASE / "DESIGN.md", BASE / "corpus" / "extra.txt"]:
-        if p.exists():
-            parts.append(p.read_text(errors="ignore"))
-    (data / "corpus.txt").write_text("\n".join(parts))
+    from prepare import build_corpus as _build
+    path = _build()
+    print(f"[boot] corpus: {path}")
 
 
 def spawn_worker(args, name: str, profile: str, owner: str | None = None,

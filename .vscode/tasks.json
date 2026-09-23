@@ -1,0 +1,34 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "🌳 Start Banyan network (coordinator + 4 workers)",
+      "type": "shell",
+      "command": "python scripts/boot_demo.py",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "dedicated",
+        "clear": true
+      },
+      "detail": "Boots the coordinator (web :8080, plane :9001) and 4 GPU workers. Port 8080 auto-opens in the browser."
+    },
+    {
+      "label": "🧪 Run unit tests",
+      "type": "shell",
+      "command": "python -m tests.test_core",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "clear": true }
+    },
+    {
+      "label": "＋ Start one extra worker (cheat mode)",
+      "type": "shell",
+      "command": "python -m banyan.worker.daemon --name cheater-cli --profile rtx3090 --cheat",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "detail": "Fraud demo from the CLI: run a TinyLM-MoE job in the UI and watch L2 verification slash it."
+    }
+  ]
+}

@@ -8,7 +8,29 @@ compute, earn points, and spend those points on AI.**
 
 ---
 
-## Run it
+## 🚀 Run it in GitHub Codespaces (zero setup)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/CuriousGuy1729/GOFar?quickstart=1)
+
+1. Click the badge (or **Code → Codespaces → Create codespace** on the repo). The
+   devcontainer installs deps and prepares the corpus automatically (~30 s).
+2. Run the VS Code task **▶ "🌳 Start Banyan network"** (Ctrl/Cmd+Shift+P → *Tasks: Run Task*),
+   or in any terminal:
+   ```bash
+   python scripts/boot_demo.py
+   ```
+3. Port **8080** is forwarded automatically and opens the Studio in your browser.
+   Port **9001** (worker plane) is forwarded silently — workers inside the codespace
+   connect via `localhost:9001`; to join a worker from *your own laptop*, forward it
+   over SSH: `ssh -L 9001:localhost:9001 <codespace-name>` and point
+   `banyand --coord localhost:9001` at it.
+
+Other useful tasks: **🧪 Run unit tests**, **＋ Start one extra worker (cheat mode)** —
+or hit F5 to debug the coordinator / a worker with breakpoints.
+
+---
+
+## Run it locally
 
 ```bash
 pip install -r requirements.txt        # fastapi + uvicorn only
@@ -107,13 +129,15 @@ worker pool.
 ## Repo map
 
 ```
+.devcontainer/  one-click Codespaces (deps, corpus, port forwarding, auto-open UI)
 banyan/
   common/     protocol.py (wire format, sim constants) · models.py (registry + FLOP tables)
   worker/     daemon.py (banyand) · hardware.py · tiny_lm.py · sim_backend.py
   coordinator/ hub.py (state + plane) · scheduler.py (assembly + orchestration)
                pricing.py · verifier.py · ledger.py · server.py (HTTP + SSE)
 web/index.html  single-file UI (studio, pool, ledger — live SSE)
-scripts/boot_demo.py · tests/test_core.py · corpus/extra.txt
+scripts/boot_demo.py · scripts/prepare.py · tests/test_core.py · corpus/extra.txt
+.vscode/        tasks (start network / tests / cheater) + debug configs (F5)
 ```
 
 ## Roadmap

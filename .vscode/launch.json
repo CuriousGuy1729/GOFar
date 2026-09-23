@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Banyan coordinator (F5)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "banyan.coordinator.server",
+      "args": ["--web-port", "8080", "--plane-port", "9001"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false
+    },
+    {
+      "name": "Banyan worker (F5)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "banyan.worker.daemon",
+      "args": ["--name", "debug-worker", "--profile", "rtx4090", "--owner", "demo"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "justMyCode": false
+    }
+  ]
+}
