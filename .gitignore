@@ -1,0 +1,9 @@
+# Sandbox/tooling (regenerable, machine-specific)
+.venv/
+stublibs/
+assets_src/
+__pycache__/
+
+# Render intermediates / large binary scene (textures + mp4 + stills are kept)
+blender_village/output/frames/
+blender_village/output/village_scene.blend
