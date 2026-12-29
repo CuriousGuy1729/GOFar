@@ -39,22 +39,12 @@ def main():
     os.makedirs(FRAMES_DIR, exist_ok=True)
     f0, f1 = sc.frame_start, sc.frame_end
     print(f"RENDER frames {f0}..{f1} samples={samples} threshold={threshold}", flush=True)
-    done = 0
+    # Single animation render: Cycles session + BVH persist across frames
+    # (per-frame write_still calls reload kernels/images every frame).
+    sc.render.filepath = os.path.join(FRAMES_DIR, "frame_")
+    sc.render.use_file_extension = True
     t_start = time.time()
-    for f in range(f0, f1 + 1):
-        out = os.path.join(FRAMES_DIR, f"frame_{f:04d}.png")
-        if os.path.exists(out):
-            done += 1
-            continue
-        sc.frame_set(f)
-        sc.render.filepath = out
-        t0 = time.time()
-        bpy.ops.render.render(write_still=True)
-        done += 1
-        if f % 10 == 0 or f == f1:
-            el = time.time() - t_start
-            eta = el / max(1, done) * (f1 - f0 + 1 - done)
-            print(f"frame {f}/{f1} ({time.time()-t0:.1f}s) elapsed {el/60:.1f}min ETA {eta/60:.0f}min", flush=True)
+    bpy.ops.render.render(animation=True)
     print(f"FRAMES DONE in {(time.time()-t_start)/60:.1f} min", flush=True)
 
     import imageio_ffmpeg
