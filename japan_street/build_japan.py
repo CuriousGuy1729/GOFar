@@ -22,7 +22,7 @@ TEX = os.path.join(ROOT, "assets", "textures")
 GLB = os.path.join(ROOT, "assets", "models", "CesiumMan.glb")
 OUT = os.path.join(ROOT, "output")
 FPS = 20
-FRAMES = 560
+FRAMES = 300  # refinement: 15 s clip
 SEEDR = random.Random(42)
 
 # ---------------------------------------------------------------- collections
@@ -63,7 +63,7 @@ def _img(name, bump=False):
 
 
 def tex_mat(name, tex, tile=1.0, rough=0.85, metal=0.0, bump=None, bump_s=0.18,
-            emission=0.0, tint=None):
+            emission=0.0, tint=None, rough_map=None):
     """tile = texture repeats per UV metre (i.e. 1/world_tile_size)."""
     if name in _MATS:
         return _MATS[name]
@@ -103,6 +103,12 @@ def tex_mat(name, tex, tile=1.0, rough=0.85, metal=0.0, bump=None, bump_s=0.18,
         bp.inputs["Distance"].default_value = 0.04
         nt.links.new(btp.outputs["Color"], bp.inputs["Height"])
         nt.links.new(bp.outputs["Normal"], bsdf.inputs["Normal"])
+    if rough_map:
+        rtp = nt.nodes.new("ShaderNodeTexImage")
+        rtp.image = _img(rough_map, bump=True)
+        rtp.extension = "REPEAT"
+        nt.links.new(mp.outputs["Vector"], rtp.inputs["Vector"])
+        nt.links.new(rtp.outputs["Color"], bsdf.inputs["Roughness"])
     _MATS[name] = m
     return m
 
@@ -139,7 +145,7 @@ def col_mat(name, rgb, rough=0.85, metal=0.0, emission=0.0, alpha=1.0, bump=None
     return m
 
 
-def alpha_mat(name, tex, rough=0.6, emission=0.0):
+def alpha_mat(name, tex, rough=0.6, emission=0.0, tile=1.0):
     if name in _MATS:
         return _MATS[name]
     m = bpy.data.materials.new(name)
@@ -150,6 +156,12 @@ def alpha_mat(name, tex, rough=0.6, emission=0.0):
     itp = nt.nodes.new("ShaderNodeTexImage")
     itp.image = _img(tex)
     itp.extension = "REPEAT"
+    if tile != 1.0:
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (tile, tile, tile)
+        nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+        nt.links.new(mp.outputs["Vector"], itp.inputs["Vector"])
     nt.links.new(itp.outputs["Color"], b.inputs["Base Color"])
     nt.links.new(itp.outputs["Alpha"], b.inputs["Alpha"])
     if emission > 0:
@@ -161,8 +173,8 @@ def alpha_mat(name, tex, rough=0.6, emission=0.0):
 
 # palette (built once)
 M = {}
-M["asphalt"] = tex_mat("asphalt", "asphalt", tile=0.25, rough=0.94, bump="asphalt_bump", bump_s=0.12)
-M["sidewalk"] = tex_mat("sidewalk", "sidewalk", tile=0.5, rough=0.92, bump="sidewalk_bump", bump_s=0.12)
+M["asphalt"] = tex_mat("asphalt", "asphalt", tile=0.25, rough=0.94, bump="asphalt_bump", bump_s=0.12, rough_map="asphalt_rough")
+M["sidewalk"] = tex_mat("sidewalk", "sidewalk", tile=0.5, rough=0.92, bump="sidewalk_bump", bump_s=0.12, rough_map="sidewalk_rough")
 M["stucco_light"] = tex_mat("stucco_light", "stucco_light", tile=0.34, rough=0.9, bump="stucco_light_bump")
 M["stucco_warm"] = tex_mat("stucco_warm", "stucco_warm", tile=0.34, rough=0.92, bump="stucco_warm_bump")
 M["mortar"] = tex_mat("mortar_dark", "mortar_dark", tile=0.34, rough=0.95, bump="mortar_dark_bump")
@@ -170,7 +182,8 @@ M["tile"] = tex_mat("tile_facade", "tile_facade", tile=0.625, rough=0.55, bump="
 M["kawara"] = tex_mat("kawara", "kawara", tile=0.5, rough=0.6, bump="kawara_bump", bump_s=0.3)
 M["shutter"] = tex_mat("shutter", "shutter", tile=0.45, rough=0.55, metal=0.6, bump="shutter_bump", bump_s=0.2)
 M["awning"] = tex_mat("awning", "awning", tile=0.625, rough=0.85, bump="awning_bump", bump_s=0.08)
-M["canopy"] = tex_mat("canopy_jp", "canopy_jp", tile=2.0, rough=0.95, bump="canopy_jp_bump", bump_s=0.25, tint=(0.52, 0.60, 0.46))
+M["canopy_solid"] = tex_mat("canopy_jp", "canopy_jp", tile=2.0, rough=0.95, bump="canopy_jp_bump", bump_s=0.18, tint=(0.74, 0.84, 0.62))
+M["canopy"] = alpha_mat("canopy_leaves_m", "canopy_leaves", rough=0.95, tile=2.0)
 M["manhole"] = tex_mat("manhole", "manhole", tile=1.0, rough=0.7, metal=0.55, bump="manhole_bump", bump_s=0.15)
 M["konbini_interior"] = tex_mat("konbini_interior", "konbini_interior", tile=1.0, rough=0.9, emission=0.55, tint=(0.78, 0.78, 0.75))
 M["vending1"] = tex_mat("vending_front1", "vending_front1", tile=1.0, rough=0.35, emission=0.4)
@@ -199,10 +212,20 @@ M["pole"] = tex_mat("pole_concrete", "mortar_dark", tile=0.5, rough=0.95, bump="
 M["wire"] = col_mat("wire", (0.05, 0.05, 0.06), rough=0.6)
 M["wood_dark"] = col_mat("wood_dark", (0.30, 0.21, 0.13), rough=0.85)
 M["wood_arm"] = col_mat("wood_arm", (0.42, 0.34, 0.25), rough=0.9)
-M["trunk"] = col_mat("trunk", (0.36, 0.28, 0.20), rough=0.95)
+M["trunk"] = tex_mat("bark", "bark", tile=2.4, rough=0.96, bump="bark_bump", bump_s=0.3, tint=(0.88, 0.84, 0.78))
 M["metal"] = col_mat("metal", (0.58, 0.60, 0.62), rough=0.45, metal=0.75)
 M["metal_dark"] = col_mat("metal_dark", (0.20, 0.20, 0.22), rough=0.55, metal=0.6)
-M["tire"] = col_mat("tire", (0.045, 0.045, 0.05), rough=0.95)
+M["tire"] = col_mat("tire", (0.045, 0.045, 0.05), rough=0.95, bump="tire_bump", bump_s=0.4)
+M["frame_grey"] = col_mat("frame_grey", (0.52, 0.53, 0.54), rough=0.5, metal=0.5)
+M["curtain"] = tex_mat("window_curtain_m", "window_curtain", tile=1.0, rough=0.92, emission=0.18)
+M["blinds"] = tex_mat("window_blinds_m", "window_blinds", tile=1.0, rough=0.55, metal=0.35)
+M["grunge"] = alpha_mat("grunge_decal_m", "grunge_decal", rough=0.95)
+M["plate_kei"] = tex_mat("plate_kei_m", "plate_kei", tile=1.0, rough=0.35, metal=0.15, emission=0.06)
+M["plate_white"] = tex_mat("plate_white_m", "plate_white", tile=1.0, rough=0.35, metal=0.15, emission=0.06)
+M["vending_header"] = tex_mat("vending_header_m", "vending_header", tile=1.0, rough=0.3, emission=0.7)
+M["basket"] = tex_mat("basket_weave_m", "basket_weave", tile=2.5, rough=0.6, metal=0.4, bump="basket_weave_bump", bump_s=0.25)
+M["patch_dark"] = col_mat("patch_dark", (0.20, 0.20, 0.20), rough=0.96, bump="asphalt_bump", bump_s=0.08)
+M["gutter_wet"] = col_mat("gutter_wet", (0.17, 0.17, 0.18), rough=0.55, bump="asphalt_bump", bump_s=0.06)
 M["hub"] = col_mat("hub", (0.62, 0.63, 0.64), rough=0.4, metal=0.7)
 M["white_paint"] = col_mat("white_paint", (0.88, 0.88, 0.86), rough=0.8)
 M["yellow_line"] = col_mat("yellow_line", (0.82, 0.68, 0.30), rough=0.85)
@@ -398,6 +421,23 @@ def build_ground():
     p.rotation_mode = "QUATERNION"
     bx = Vector((0, -1, 0)); by = Vector((1, 0, 0)); bz = Vector((0, 0, 1))
     p.rotation_quaternion = Matrix((bx, by, bz)).transposed().to_quaternion()
+    # repaired asphalt patches
+    for i, (px, py, pw, pd, pr) in enumerate(((-14, -1.1, 4.2, 2.0, 0.03), (3.5, 1.4, 3.4, 1.8, -0.02),
+                                              (-25, 1.6, 5.0, 2.2, 0.01), (13.5, 7.5, 2.4, 4.6, 1.57))):
+        box(f"patch{i}", (px, py, 0.004), (pw, pd, 0.014), M["patch_dark"], rot=(0, 0, pr), coll="ENVIRONMENT")
+    # polished damp gutter strips along the curbs
+    for s in (-1, 1):
+        segbox(f"gutter{s}", X0, CROSS[0], s * 2.95, s * 3.45, 0.004, 0.01, M["gutter_wet"])
+        segbox(f"gutter{s}b", CROSS[1], X1, s * 2.95, s * 3.45, 0.004, 0.01, M["gutter_wet"])
+    # weeds sprouting in sidewalk/curb joints
+    wrng = random.Random(7)
+    for i in range(18):
+        wx_ = wrng.uniform(X0 + 2, X1 - 2)
+        if CROSS[0] - 1 < wx_ < CROSS[1] + 1:
+            continue
+        sy = wrng.choice((-1, 1))
+        plane("weed", (wx_, sy * 3.53, 0.24), 0.3, 0.22, M["canopy"],
+              normal=(wrng.uniform(-0.3, 0.3), -sy, 0.55), coll="VEGETATION", shadow=False)
     # manholes + drainage grates
     for i, (mx, my) in enumerate(((-12, 1.3), (5, -1.9), (13.5, 9.0), (-24, -0.8))):
         cyl(f"manhole{i}", (mx, my, 0.006), 0.35, 0.014, M["manhole"], coll="ENVIRONMENT", verts=24)
@@ -596,15 +636,37 @@ def bldg(name, x0, x1, side, h, wall, roof="flat", shop=None, balcony_flag=False
                 balcony(wx, side, zc - 1.35)
                 balc_done = True
                 continue
-            gmat = M["glass_pale"] if rng.random() < 0.32 else M["glass_dark"]
-            box("win", (wx, fy + out * 0.03, zc), (0.98, 0.07, 1.28), gmat)
-            box("win_sill", (wx, fy + out * 0.06, zc - 0.68), (1.14, 0.14, 0.07), M["concrete"])
-            box("win_mull", (wx, fy + out * 0.075, zc), (0.05, 0.03, 1.28), M["metal_dark"])
+            # recessed window: border frame proud of wall, dressing set back inside it
+            for sx in (-1, 1):
+                box("win_frame_s", (wx + sx * 0.51, fy + out * 0.06, zc), (0.08, 0.13, 1.36), M["frame_grey"])
+            box("win_frame_t", (wx, fy + out * 0.06, zc + 0.66), (1.1, 0.13, 0.08), M["frame_grey"])
+            r_ = rng.random()
+            if r_ < 0.30:
+                wmat, wshadow = M["curtain"], False
+            elif r_ < 0.44:
+                wmat, wshadow = M["blinds"], False
+            elif r_ < 0.64:
+                wmat, wshadow = M["glass_pale"], True
+            else:
+                wmat, wshadow = M["glass_dark"], True
+            plane("win_glass", (wx, fy + out * 0.04, zc), 0.94, 1.24, wmat,
+                  normal=(0, out, 0), shadow=wshadow)
+            box("win_mull", (wx, fy + out * 0.055, zc), (0.05, 0.03, 1.24), M["metal_dark"])
+            box("win_sill", (wx, fy + out * 0.07, zc - 0.70), (1.18, 0.16, 0.07), M["concrete"])
+            if rng.random() < 0.55:
+                plane("drip", (wx + rng.uniform(-0.15, 0.15), fy + out * 0.013, zc - 1.10),
+                      0.62, 0.74, M["grunge"], normal=(0, out, 0), shadow=False)
             if rng.random() < 0.38:
                 ac_unit(wx, fy + out * 0.17, zc - 1.05, side)
+                if rng.random() < 0.7:
+                    plane("ac_drip", (wx, fy + out * 0.013, zc - 1.64), 0.5, 0.55, M["grunge"],
+                          normal=(0, out, 0), shadow=False)
     # downspout
     tube(name + "_spout", (x1 - 0.28, fy + out * 0.09, zbase + 0.2),
          (x1 - 0.28, fy + out * 0.09, zbase + h - 0.15), 0.045, M["metal_dark"], coll="BUILDINGS")
+    # grime splash at the wall base
+    plane(name + "_basegrime", ((x0 + x1) / 2, fy + out * 0.02, 0.75), w * 0.98, 1.3,
+          M["grunge"], normal=(0, out, 0), shadow=False)
     # ground floor
     if shop:
         shopfront(x0, x1, side, shop)
@@ -634,8 +696,12 @@ def konbini_building():
     box("konbini_roof", ((x0 + x1) / 2, fy + side * 3.75, h + 0.2), (x1 - x0, 7.6, 0.16), M["basalt"])
     box("konbini_para", ((x0 + x1) / 2, fy + out * 0.09, h + 0.35), (x1 - x0, 0.18, 0.34), M["white_paint"])
     # interior back wall texture
+    plane("konbini_shelves", ((x0 + x1) / 2, fy + side * 5.4, 1.6), x1 - x0 - 0.8, 3.0,
+          M["konbini_interior"], normal=(0, out, 0), shadow=False)
     plane("konbini_interior", ((x0 + x1) / 2, fy + side * 3.68, 1.6), x1 - x0 - 0.8, 3.0,
           M["konbini_interior"], normal=(0, out, 0), shadow=False)
+    box("konbini_counter", ((x0 + x1) / 2 - 1.2, fy + side * 2.75, 0.85), (2.6, 0.7, 1.05),
+        M["glass_pale"], coll="BUILDINGS")
     # glass front (doors in middle)
     box("konbini_glass", ((x0 + x1) / 2, fy + out * 0.03, 1.62), (x1 - x0 - 0.8, 0.04, 3.0), M["glass_shop"])
     bpy.context.scene.objects["konbini_glass"].visible_shadow = False
@@ -776,6 +842,10 @@ def vending(x, y, side, matkey, body_mat):
     box("vend_body", (x, y, 0.12 + 0.915), (1.03, 0.73, 1.83), body_mat, coll="STREET_ASSETS")
     plane("vend_front", (x, y + out * 0.375, 0.12 + 0.915), 1.03, 1.83, M[matkey],
           normal=(0, out, 0), coll="STREET_ASSETS", shadow=False)
+    plane("vend_header", (x, y + out * 0.378, 0.12 + 1.66), 1.03, 0.30, M["vending_header"],
+          normal=(0, out, 0), coll="STREET_ASSETS", shadow=False)
+    for fx in (-0.42, 0.42):
+        box("vend_foot", (x + fx, y, 0.15), (0.1, 0.5, 0.06), M["metal_dark"], coll="STREET_ASSETS")
 
 
 def build_props():
@@ -826,7 +896,7 @@ def build_props():
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=0.34, location=(px, 5.95, 0.72))
         b = bpy.context.active_object
         b.name = "potplant"
-        b.data.materials.append(M["canopy"])
+        b.data.materials.append(M["canopy_solid"])
         to_coll(b, "VEGETATION")
 
 
@@ -840,22 +910,24 @@ def tree(x, side, s=1.0, seed=3):
     COLL["VEGETATION"].objects.link(canopy_root)
     canopy_root.location = (x, y, z0 + 2.6 * s)
     tops = []
-    for i in range(4):
-        bx = x + rng.uniform(-0.9, 0.9) * s
+    for i in range(5):
+        bx = x + rng.uniform(-1.0, 1.0) * s
         by = y + rng.uniform(-0.5, 0.5) * s
         bz = z0 + rng.uniform(3.4, 4.3) * s
         tube("branch", (x, y, z0 + 2.3 * s), (bx, by, bz - 0.5), 0.05 * s, M["trunk"], coll="VEGETATION")
         tops.append((bx, by, bz))
     blobs = []
     for (bx, by, bz) in tops:
-        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=rng.uniform(0.95, 1.35) * s,
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=rng.uniform(0.8, 1.22) * s,
                                               location=(bx, by, bz))
         b = bpy.context.active_object
         b.name = "canopy_blob"
         for v in b.data.vertices:
-            v.co *= rng.uniform(0.70, 1.32)
+            v.co *= rng.uniform(0.66, 1.36)
         b.scale = (1.15, 0.95, 0.8)
-        b.data.materials.append(M["canopy"])
+        b.data.materials.append(M["canopy_solid"])
+        for _p in b.data.polygons:
+            _p.use_smooth = False
         to_coll(b, "VEGETATION")
         blobs.append(b)
         pass  # leaf cards removed: displaced blobs read better at this scale
@@ -939,8 +1011,8 @@ def kei_van(pos, yaw, matkey, scale=1.0):
         _gbox(g, "van_mirror", (1.42, sy * 0.82, 1.5), (0.08, 0.14, 0.22), M["metal_dark"])
     _gbox(g, "van_bump_f", (1.7, 0, 0.5), (0.14, 1.4, 0.3), M["metal_dark"])
     _gbox(g, "van_bump_r", (-1.7, 0, 0.5), (0.14, 1.4, 0.3), M["metal_dark"])
-    _gbox(g, "van_plate_f", (1.78, 0, 0.62), (0.03, 0.36, 0.18), M["plate"])
-    _gbox(g, "van_plate_r", (-1.78, 0, 0.78), (0.03, 0.36, 0.18), M["plate"])
+    _gbox(g, "van_plate_f", (1.78, 0, 0.62), (0.03, 0.36, 0.18), M["plate_kei"])
+    _gbox(g, "van_plate_r", (-1.78, 0, 0.78), (0.03, 0.36, 0.18), M["plate_kei"])
     g.location = pos
     g.rotation_euler = (0, 0, yaw)
     g.scale = (scale, scale, scale)
@@ -968,8 +1040,8 @@ def sedan(pos, yaw, matkey):
     for sy in (-1, 1):
         _gbox(g, "car_headlight", (2.12, sy * 0.52, 0.78), (0.07, 0.5, 0.18), M["headlight"])
         _gbox(g, "car_taillight", (-2.12, sy * 0.54, 0.82), (0.07, 0.44, 0.16), M["taillight"])
-    _gbox(g, "car_plate_f", (2.16, 0, 0.55), (0.03, 0.36, 0.18), M["plate"])
-    _gbox(g, "car_plate_r", (-2.16, 0, 0.68), (0.03, 0.36, 0.18), M["plate"])
+    _gbox(g, "car_plate_f", (2.16, 0, 0.55), (0.03, 0.36, 0.18), M["plate_white"])
+    _gbox(g, "car_plate_r", (-2.16, 0, 0.68), (0.03, 0.36, 0.18), M["plate_white"])
     g.location = pos
     g.rotation_euler = (0, 0, yaw)
     return g
@@ -1003,7 +1075,20 @@ def bicycle(pos, yaw, matkey, lean=0.0):
               0.018, M["metal_dark"], coll="VEHICLES")
     _adopt(g, hb)
     _gbox(g, "bike_seat", (-0.18, 0, 0.97), (0.24, 0.14, 0.05), M["metal_dark"])
-    _gbox(g, "bike_basket", (0.50, 0, 0.74), (0.24, 0.30, 0.20), M["metal"], bevel=0.03)
+    _gbox(g, "bike_basket", (0.50, 0, 0.74), (0.24, 0.30, 0.20), M["basket"], bevel=0.03)
+    _gbox(g, "bike_rack", (-0.52, 0, 0.74), (0.30, 0.20, 0.03), M["metal_dark"])
+    for gy in (-0.19, 0.19):
+        gt = tube("bike_grip", head + Vector((0.03, gy * 0.8, 0.10)), head + Vector((0.03, gy, 0.10)),
+                  0.024, M["tire"], coll="VEHICLES")
+        _adopt(g, gt)
+    bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.11, depth=0.03,
+                                        location=bb + Vector((0, 0.035, 0)),
+                                        rotation=(math.radians(90), 0, 0))
+    cg = bpy.context.active_object
+    cg.name = "bike_chainguard"
+    cg.data.materials.append(fr)
+    to_coll(cg, "VEHICLES")
+    _adopt(g, cg)
     _gbox(g, "bike_stand", (-0.3, 0.08, 0.16), (0.04, 0.04, 0.34), M["metal_dark"],
           rot=(math.radians(25), 0, 0))
     g.location = pos
@@ -1141,53 +1226,258 @@ def apply_palette(mesh_obj, cats, palette, tag):
         poly.material_index = ci
 
 
-def build_pedestrians():
-    bpy.ops.import_scene.gltf(filepath=GLB)
-    sc = bpy.context.scene
-    orig_arm = sc.objects.get("Armature")
-    orig_mesh = sc.objects.get("Cesium_Man")
-    cats = ped_categories(orig_mesh)
-    PAL = {
-        "pedB": dict(skin=(0.85, 0.62, 0.48), shirt=(0.92, 0.90, 0.86), pants=(0.25, 0.28, 0.38),
-                     shoes=(0.25, 0.22, 0.20), hair=(0.16, 0.12, 0.09)),
-        "pedA": dict(skin=(0.78, 0.55, 0.42), shirt=(0.30, 0.38, 0.55), pants=(0.35, 0.33, 0.30),
-                     shoes=(0.15, 0.13, 0.12), hair=(0.10, 0.08, 0.07)),
-        "pedC": dict(skin=(0.88, 0.66, 0.50), shirt=(0.55, 0.25, 0.20), pants=(0.20, 0.20, 0.22),
-                     shoes=(0.80, 0.80, 0.78), hair=(0.20, 0.14, 0.10)),
-        "pedD": dict(skin=(0.80, 0.58, 0.44), shirt=(0.45, 0.50, 0.42), pants=(0.55, 0.50, 0.42),
-                     shoes=(0.18, 0.16, 0.14), hair=(0.12, 0.10, 0.08)),
-    }
-    apply_palette(orig_mesh, cats, PAL["pedB"], "pedB")
-    zup = sc.objects.get("Z_UP")
+def _bone_cats(mesh_obj):
+    """Per-polygon wardrobe category from dominant bone vertex group (Xbot)."""
+    me = mesh_obj.data
+    names = [g.name for g in mesh_obj.vertex_groups]
+
+    def cat_of(bname):
+        b = bname.split(":")[-1]
+        if b in ("Head", "Neck"):
+            return 0                       # skin
+        if b in ("LeftArm", "RightArm", "Spine", "Spine1", "Spine2", "Chest") or "Shoulder" in b or "Clavicle" in b:
+            return 1                       # shirt (upper arm = short sleeve)
+        if b in ("Hips", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"):
+            return 2                       # pants
+        if b in ("LeftFoot", "RightFoot", "LeftToeBase", "RightToeBase"):
+            return 3                       # shoes
+        return 0                           # hands / forearms -> skin
+    cats = []
+    for poly in me.polygons:
+        if not names:
+            cats.append(1)
+            continue
+        acc = {}
+        for vi in poly.vertices:
+            for g in me.vertices[vi].groups:
+                acc[g.group] = acc.get(g.group, 0.0) + g.weight
+        top = max(acc, key=acc.get) if acc else 0
+        cats.append(cat_of(names[top]))
+    # hair cap: skin-classified polys high on the skull facing up (bind pose, world)
     bpy.context.view_layer.update()
-    basis = zup.matrix_world.copy() if zup else Matrix.Identity(4)
-    # original ped (B) lives under its own root, Z_UP basis preserved
-    root_b = bpy.data.objects.new("pedB_root", None)
-    COLL["PEDESTRIANS"].objects.link(root_b)
-    orig_mesh.parent = orig_arm
-    orig_mesh.matrix_parent_inverse = Matrix.Identity(4)
-    if orig_mesh.modifiers and "Armature" in orig_mesh.modifiers:
-        orig_mesh.modifiers["Armature"].object = orig_arm
-    orig_arm.parent = root_b
-    orig_arm.matrix_parent_inverse = basis
-    to_coll(orig_arm, "PEDESTRIANS")
-    to_coll(orig_mesh, "PEDESTRIANS")
-    root_b.scale = (1.15, 1.15, 1.15)
-    for junk in ("Icosphere", "Z_UP"):
-        if junk in sc.objects:
-            bpy.data.objects.remove(sc.objects[junk], do_unlink=True)
-    src_action = orig_arm.animation_data.action
-    orig_arm.animation_data.action = prep_action(src_action, scale_t=0.72, phase=5.0)
-    ped_path(root_b, (-9.0, -5.45), (20.5, -5.45))
-    # Ped A: copy, westbound on north sidewalk
-    root_a = make_ped(orig_arm, orig_mesh, "pedA", prep_action(src_action, 0.72, 18.0), 1.22, basis, cats, PAL["pedA"])
-    ped_path(root_a, (26.0, 5.35), (-4.0, 5.35))
-    # Ped C: just bought a drink at the vending machine, strolls east ahead-right
-    root_c = make_ped(orig_arm, orig_mesh, "pedC", prep_action(src_action, 0.58, 3.0), 1.12, basis, cats, PAL["pedC"])
-    ped_path(root_c, (-6.35, -5.15), (23.0, -5.15))
-    # Ped D: leaves the konbini and walks west, passing the camera head-on
-    root_d = make_ped(orig_arm, orig_mesh, "pedD", prep_action(src_action, 0.62, 9.0), 1.18, basis, cats, PAL["pedD"])
-    ped_path(root_d, (-11.2, -5.25), (-33.5, -5.25))
+    mw = mesh_obj.matrix_world
+    nm = mw.to_3x3().normalized()
+    for i, poly in enumerate(me.polygons):
+        if cats[i] == 0:
+            c = Vector((0, 0, 0))
+            for vi in poly.vertices:
+                c += mw @ me.vertices[vi].co
+            c /= len(poly.vertices)
+            wn = (nm @ poly.normal).z
+            if (c.z > 1.66 and wn > -0.2) or (c.z > 1.56 and wn > 0.45):
+                cats[i] = 4                  # hair
+    return cats
+
+
+def _retarget_walk(src_action, src_arm, dst_arm, new_name):
+    """Transfer a Mixamo walk action between rigs with different rest/armature
+    conventions via per-bone conjugation K = rest_d^-1 * (Od^-1 Os) * rest_s:
+    rotation_d = K * rotation_s * K^-1, location_d = K * location_s.
+    (Plain copying breaks one arm; plain K*rotation breaks legs.)"""
+    import re as _re
+    bpy.context.view_layer.update()
+    Os = src_arm.matrix_world.to_3x3().normalized()
+    Od = dst_arm.matrix_world.to_3x3().normalized()
+    Q = Od.inverted() @ Os
+    sb = {b.name: b for b in src_arm.data.bones}
+    db = {b.name: b for b in dst_arm.data.bones}
+    act = bpy.data.actions.new(new_name)
+    pat = _re.compile(r'pose\.bones\["([^"]+)"\]\.(\w+)')
+    groups = {}
+    for fc in src_action.fcurves:
+        m = pat.match(fc.data_path)
+        if m and m.group(1) in db:
+            groups.setdefault((m.group(1), m.group(2)), {})[fc.array_index] = fc
+    for (bone, prop), curves in groups.items():
+        if prop == "scale" or bone not in sb:
+            for idx, fc in curves.items():
+                nf = act.fcurves.new(fc.data_path, index=idx)
+                nf.keyframe_points.add(len(fc.keyframe_points))
+                for k0, k1 in zip(fc.keyframe_points, nf.keyframe_points):
+                    k1.co = k0.co
+                    k1.handle_left = k0.handle_left
+                    k1.handle_right = k0.handle_right
+                    k1.interpolation = k0.interpolation
+                    k1.handle_left_type = k0.handle_left_type
+                    k1.handle_right_type = k0.handle_right_type
+                nf.update()
+            continue
+        K = (db[bone].matrix_local.to_3x3().inverted().normalized()
+             @ Q @ sb[bone].matrix_local.to_3x3().normalized())
+        times = sorted({kp.co.x for fc in curves.values() for kp in fc.keyframe_points})
+        out = {i: [] for i in curves}
+        for t in times:
+            if prop == "rotation_quaternion":
+                qq = Quaternion()
+                for i in range(4):
+                    fc = curves.get(i)
+                    qq[i] = fc.evaluate(t) if fc else (1.0 if i == 0 else 0.0)
+                if qq.magnitude > 1e-6:
+                    qq.normalize()
+                qq = (K @ qq.to_matrix() @ K.inverted()).to_quaternion()
+                vals = (qq.w, qq.x, qq.y, qq.z)
+            else:
+                v = Vector([curves[i].evaluate(t) if i in curves else 0.0 for i in range(3)])
+                v = K @ v
+                vals = (v.x, v.y, v.z)
+            for i, val in enumerate(vals):
+                out.setdefault(i, []).append((t, val))
+        for i, pts in out.items():
+            nf = act.fcurves.new(f'pose.bones["{bone}"].{prop}', index=i)
+            nf.keyframe_points.add(len(pts))
+            for kp, (t, v) in zip(nf.keyframe_points, pts):
+                kp.co = (t, v)
+                kp.interpolation = "BEZIER"
+                kp.handle_left_type = "AUTO_CLAMPED"
+                kp.handle_right_type = "AUTO_CLAMPED"
+            nf.update()
+    return act
+
+
+def _walk_strip(arm, action, start_frame, speed, phase=0.0):
+    """NLA strip: Xbot walk stride is 1.46 m per 23.2-frame cycle @24fps authoring;
+    scene runs at FPS, so strip scale s gives speed = 1.46*FPS/(23.2*s)."""
+    if arm.animation_data is None:
+        arm.animation_data_create()
+    arm.animation_data.action = None
+    for tr in list(arm.animation_data.nla_tracks):
+        arm.animation_data.nla_tracks.remove(tr)
+    # phase: shift a copy of the action so the strip window starts mid-cycle
+    act = action.copy()
+    pf = phase * 23.2
+    for fc in act.fcurves:
+        for kp in fc.keyframe_points:
+            kp.co.x += pf
+            kp.handle_left.x += pf
+            kp.handle_right.x += pf
+    trk = arm.animation_data.nla_tracks.new()
+    trk.name = "walk"
+    st = trk.strips.new(act.name, int(start_frame), act)
+    st.scale = 1.46 * FPS / (23.2 * speed)
+    st.repeat = 0                        # infinite
+    return st
+
+
+def _spawn(root_name, arm, meshes, action, scale, start_frame, speed, phase, keys, zlift=0.0,
+           mode="strip", yaw_keys=None):
+    """Parent armature+meshes under a root, animate timed (frame, pos, yaw) keys."""
+    root = bpy.data.objects.new(root_name + "_root", None)
+    COLL["PEDESTRIANS"].objects.link(root)
+    arm.parent = root
+    arm.matrix_parent_inverse = Matrix.Identity(4)
+    for m in meshes:
+        m.parent = arm
+        for mod in m.modifiers:
+            if mod.type == "ARMATURE":
+                mod.object = arm
+        to_coll(m, "PEDESTRIANS")
+    to_coll(arm, "PEDESTRIANS")
+    root.scale = (scale, scale, scale)
+    if mode == "action":
+        if arm.animation_data is None:
+            arm.animation_data_create()
+        for tr in list(arm.animation_data.nla_tracks):
+            arm.animation_data.nla_tracks.remove(tr)
+        arm.animation_data.action = prep_action(action, scale_t=1.2586 / speed, phase=phase * 23.2)
+    else:
+        _walk_strip(arm, action, start_frame, speed, phase)
+    for f, pos in keys:
+        root.location = (pos[0], pos[1], pos[2] + zlift)
+        root.keyframe_insert("location", frame=f)
+    if yaw_keys:
+        for f, yw in yaw_keys:
+            root.rotation_euler = (0, 0, yw)
+            root.keyframe_insert("rotation_euler", frame=f)
+    else:
+        yaw = yaw_for(keys[-1][1][0] - keys[0][1][0], keys[-1][1][1] - keys[0][1][1])
+        root.rotation_euler = (0, 0, yaw)
+        root.keyframe_insert("rotation_euler", frame=1)
+        root.keyframe_insert("rotation_euler", frame=FRAMES)
+    if root.animation_data and root.animation_data.action:
+        for fc in root.animation_data.action.fcurves:
+            if fc.data_path in ("location", "rotation_euler"):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "LINEAR"
+    return root
+
+
+def _import_char(path, want_arm_bone="mixamorig:Hips"):
+    sc = bpy.context.scene
+    before = set(sc.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in sc.objects if o not in before]
+    arm = None
+    meshes = []
+    for o in new:
+        if o.type == "ARMATURE" and want_arm_bone in o.data.bones:
+            arm = o
+        elif o.type == "MESH" and len(o.data.vertices) > 100:
+            meshes.append(o)
+    # drop stray helper geometry (icospheres, conversion empties handled by caller)
+    keep = set(meshes) | ({arm} if arm else set())
+    for o in new:
+        if o not in keep and o.parent is None:
+            bpy.data.objects.remove(o, do_unlink=True)
+    return arm, meshes
+
+
+def _clone_char(arm, meshes, tag):
+    na = arm.copy()
+    na.name = tag + "_arm"
+    COLL["PEDESTRIANS"].objects.link(na)
+    nmeshes = []
+    for m in meshes:
+        nm = m.copy()
+        nm.data = m.data.copy()
+        nm.name = tag + "_" + m.name
+        COLL["PEDESTRIANS"].objects.link(nm)
+        for mod in nm.modifiers:
+            if mod.type == "ARMATURE":
+                mod.object = na
+        nmeshes.append(nm)
+    return na, nmeshes
+
+
+def build_pedestrians():
+    # ---- Xbot (male Mixamo scan, hyperreal surface) with authored wardrobe
+    xarm, xmeshes = _import_char(os.path.join(ROOT, "assets", "models", "Xbot.glb"))
+    xwalk = next(a for a in bpy.data.actions if a.name.startswith("walk"))
+    XC = {m.name: _bone_cats(m) for m in xmeshes if m.vertex_groups}
+    PAL = {
+        "pedB": dict(skin=(0.82, 0.60, 0.46), shirt=(0.24, 0.35, 0.56), pants=(0.17, 0.17, 0.19),
+                     shoes=(0.32, 0.21, 0.13), hair=(0.13, 0.10, 0.08)),
+        "pedD": dict(skin=(0.75, 0.53, 0.39), shirt=(0.90, 0.89, 0.85), pants=(0.34, 0.36, 0.27),
+                     shoes=(0.16, 0.14, 0.13), hair=(0.08, 0.07, 0.06)),
+    }
+    # pedB: the original Xbot, blue shirt, walks west on the south sidewalk (close head-on pass ~f209)
+    for m in xmeshes:
+        if m.name in XC:
+            apply_palette(m, XC[m.name], PAL["pedB"], "pedB")
+    _spawn("pedB", xarm, xmeshes, xwalk, 0.96, 1, 1.38, 0.3,
+           [(1, (9.0, -5.15, 0.26)), (FRAMES, (9.0 - 1.38 * (FRAMES - 1) / FPS, -5.15, 0.26))])
+    # pedD: clone in white shirt, strolls east ahead of the camera (same direction, pulls away slowly)
+    darm, dmeshes = _clone_char(xarm, xmeshes, "pedD")
+    for m in dmeshes:
+        src = next(s for s in xmeshes if m.name.endswith(s.name))
+        if src.name in XC:
+            apply_palette(m, XC[src.name], PAL["pedD"], "pedD")
+    _spawn("pedD", darm, dmeshes, xwalk, 1.0, 1, 1.52, 0.65,
+           [(1, (-16.0, 5.15, 0.26)), (FRAMES, (-16.0 + 1.52 * (FRAMES - 1) / FPS, 5.15, 0.26))])
+    # ---- Michelle (female Mixamo, textured outfit) with Xbot walk retargeted
+    marm, mmeshes = _import_char(os.path.join(ROOT, "assets", "models", "Michelle.glb"))
+    mwalk = _retarget_walk(xwalk, xarm, marm, "MichelleWalk")
+    SW = 0.26 + 0.033          # sidewalk top + her -0.033 m walk dip
+    # pedA: original Michelle, north sidewalk westbound (passes camera's x ~f185)
+    _spawn("pedA", marm, mmeshes, mwalk, 1.01, 1, 1.42, 0.15,
+           [(1, (6.0, 5.80, SW)), (FRAMES, (6.0 - 1.42 * (FRAMES - 1) / FPS, 5.80, SW))],
+           mode="action")
+    # pedC: clone crossing the street in front of the viewer, starts at f150
+    carm, cmeshes = _clone_char(marm, mmeshes, "pedC")
+    _spawn("pedC", carm, cmeshes, mwalk, 0.97, 1, 1.27, 0.45,
+           [(1, (-9.3, 5.70, SW)), (175, (1.2, 5.70, SW)), (190, (1.6, 4.4, SW)),
+            (215, (1.6, 1.2, 0.13)), (285, (1.6, -2.55, 0.13)), (300, (1.6, -3.0, 0.15))],
+           zlift=0.0, mode="action",
+           yaw_keys=[(1, math.pi / 2), (175, math.pi / 2), (190, 0.0), (300, 0.0)])
 
 
 # ---------------------------------------------------------------- lighting/world
@@ -1198,7 +1488,7 @@ def build_lighting():
     world.use_nodes = True
     nt = world.node_tree
     bg = nt.nodes["Background"]
-    bg.inputs["Strength"].default_value = 1.02
+    bg.inputs["Strength"].default_value = 1.05
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     mr = nt.nodes.new("ShaderNodeMapRange")
@@ -1218,8 +1508,8 @@ def build_lighting():
     nt.links.new(mr.outputs["Result"], ramp.inputs["Fac"])
     nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
     sun_data = bpy.data.lights.new("Sun", "SUN")
-    sun_data.energy = 1.9
-    sun_data.angle = 0.7
+    sun_data.energy = 1.65
+    sun_data.angle = 1.15
     sun_data.color = (1.0, 0.95, 0.88)
     sun = bpy.data.objects.new("Sun", sun_data)
     COLL["LIGHTING"].objects.link(sun)
@@ -1227,16 +1517,16 @@ def build_lighting():
 
 
 # ---------------------------------------------------------------- camera
-CAM_KEYS = [  # (frame, look target)
+CAM_KEYS = [  # (frame, look target) - 15 s retime of the v1 beats
     (1, Vector((-8, -3.2, 1.55))),
-    (110, Vector((-9.5, -5.0, 1.3))),
-    (200, Vector((4, -0.5, 1.5))),
-    (300, Vector((10, 4.5, 1.9))),
-    (400, Vector((17, -5.4, 1.4))),
-    (480, Vector((24, 2.5, 1.6))),
-    (560, Vector((32, -1.5, 1.5))),
+    (59, Vector((-9.5, -5.0, 1.3))),
+    (107, Vector((4, -0.5, 1.5))),
+    (161, Vector((10, 4.5, 1.9))),
+    (214, Vector((3, -3.4, 1.45))),
+    (257, Vector((6, 2.5, 1.6))),
+    (300, Vector((10, -1.5, 1.5))),
 ]
-CAM_X0, CAM_X1 = -26.0, 14.0
+CAM_X0, CAM_X1 = -22.0, -1.0
 CAM_Y = -4.6
 EYE_Z = 1.80
 
@@ -1317,7 +1607,7 @@ def setup_render(samples, res, threshold=0.15):
     sc.render.use_motion_blur = True
     sc.render.motion_blur_shutter = 0.35
     sc.view_settings.view_transform = "Filmic"
-    sc.view_settings.exposure = 0.12
+    sc.view_settings.exposure = 0.22
     sc.view_settings.look = "Medium Contrast"
     sc.view_settings.gamma = 1.0
 

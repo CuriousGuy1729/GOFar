@@ -1,15 +1,20 @@
 # Asset attribution — Japan street
 
-## CesiumMan.glb (pedestrians)
-- Source: KhronosGroup glTF-Sample-Models (`2.0/CesiumMan/glTF-Binary/CesiumMan.glb`),
-  donated by Cesium.
-- License: **Creative Commons Attribution 4.0 International (CC BY 4.0)**
-  https://creativecommons.org/licenses/by/4.0/ (model also subject to the
-  Cesium Trademark Terms linked from the sample README).
-- Use here: characters are re-skinned procedurally — the original stock
-  texture is discarded and each pedestrian gets plain-colour skin/hair/shirt/
-  trousers/shoes materials assigned by bind-pose zone. Animation is the
-  original walk cycle, time-scaled and phase-shifted per pedestrian.
+## Xbot.glb / Michelle.glb (pedestrians, v2)
+- Source: three.js examples (`examples/models/gltf/Xbot.glb`,
+  `examples/models/gltf/Michelle.glb`), originally Mixamo characters.
+- License: **MIT License** (three.js repository licence,
+  https://github.com/mrdoob/three.js/blob/dev/LICENSE).
+- Use here: Xbot (male) is dressed with project-authored PBR wardrobe
+  materials (skin/hair/shirt/trousers/shoes) assigned per polygon by dominant
+  bone vertex group; its stock clip set (walk/run/idle) drives two male
+  pedestrians at stride-matched ground speeds. Michelle (female) keeps her
+  textured outfit; Xbot's walk clip is retargeted onto her rig with a
+  rest-pose conjugation correction. No stock textures are used on Xbot.
+
+## CesiumMan.glb (pedestrians, v1 only)
+v1 used the Khronos CesiumMan (CC BY 4.0, Cesium). It is no longer used by
+the v2 scene and has been removed from this folder; see git history.
 
 ## Japanese font (signage textures)
 - IPAexGothic (ipaexg.ttf), from the `japanize-matplotlib` PyPI wheel.

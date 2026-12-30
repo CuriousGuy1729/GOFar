@@ -1,15 +1,45 @@
 # Japan Street — First-Person POV Walk (Blender)
 
 A metre-scale, overcast late-afternoon Japanese neighbourhood street built in
-Blender 4.2 (Cycles), with a 28-second first-person walk along the south
-sidewalk: past a convenience store, vending machine, shokudo, kissaten,
-pharmacy and bicycle shop, across a side-street crossing.
+Blender 4.2 (Cycles), with first-person walks along the south sidewalk: past a
+convenience store, vending machine, shokudo, kissaten, pharmacy and bicycle
+shop, across a side-street crossing.
+
+## v2 photoreal refinement (15 s)
+
+`output/japan_street_pov_v2.mp4` is a tightened 15-second (300-frame) recut
+with the weakest v1 elements replaced layer by layer:
+
+- **Pedestrians**: faceless CesiumMan rigs replaced by the three.js Mixamo
+  characters **Xbot** (male surface scan) and **Michelle**, with authored
+  wardrobe PBR assigned per bone-vertex-group (skin/shirt/trousers/shoes/hair).
+  Michelle has no walk clip, so Xbot's walk is retargeted onto her rig with a
+  rest-pose conjugation correction (`K = rest_d^-1 (Od^-1 Os) rest_s`);
+  ground speeds are matched to the measured 1.46 m stride so feet don't skate.
+  Choreography: a close head-on pass on the south sidewalk (~f211), a woman
+  crossing the street ahead of the viewer (f190-300), and two north-sidewalk
+  walkers passing each other.
+- **Ground**: 2048 asphalt with aggregate, oil stains, repair patches and tar
+  cracks plus roughness maps (polished wheel bands), patch-dark repair slabs,
+  damp gutter strips, weeds in the curb joints, finer sidewalk with gum spots.
+- **Buildings**: recessed upper windows (proud frames, sills) dressed with
+  curtain/blinds/glass variants, drip-streak and wall-base grime decals,
+  peeling stucco, moss-tinted kawara.
+- **Props/vehicles**: lit vending header (のみもの), layered konbini interior
+  (shelves + counter behind glass), real Japanese plates (品川580/300),
+  bicycle baskets in woven texture + chain guards/racks/grips, bark-textured
+  trunks, leaf-alpha canopy edges, flat-shaded leaf-mass crowns.
+- **Light**: softer overcast (larger sun disc, cooler world) for the
+  late-afternoon look; Filmic + Medium Contrast retained.
+
+The original 28-second v1 video remains at `output/japan_street_pov.mp4`.
 
 ## Deliverables
 
 | File | What |
 |---|---|
-| `output/japan_street_pov.mp4` | Rendered walk: 640×360, 20 fps, 560 frames (28 s), Cycles 12 samples adaptive + OIDN denoise, motion blur |
+| `output/japan_street_pov_v2.mp4` | v2 refinement render: 640×360, 20 fps, 300 frames (15 s), Cycles 16 samples adaptive (thr 0.13) + OIDN, motion blur |
+| `output/japan_street_pov.mp4` | v1 walk: 640×360, 20 fps, 560 frames (28 s), Cycles 12 samples adaptive + OIDN denoise, motion blur |
 | `output/japan_scene.blend` | Full scene, textures packed (30 MB, 1678 objects). Re-renderable at any resolution/samples |
 | `output/stills/` | QA stills from the walk (frames 1/110/140/200/300/420/450/560) |
 | `make_japan_textures.py` | Procedural Pillow/numpy textures (asphalt, stucco, kawara tiles, signage) |
