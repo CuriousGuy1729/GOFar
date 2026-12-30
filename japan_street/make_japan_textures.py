@@ -68,6 +68,11 @@ def save(name, color_img, bump_arr=None):
     print("wrote", name, color_img.size)
 
 
+def save_rough(name, rough_arr):
+    to_img(rough_arr).save(os.path.join(OUT, name + "_rough.png"))
+    print("wrote", name + "_rough")
+
+
 def speckle(img, count, colors, rmin=1, rmax=3, alpha=110):
     ov = Image.new("RGBA", img.size, (0, 0, 0, 0))
     d = ImageDraw.Draw(ov)
@@ -92,51 +97,79 @@ def ctext(draw, center, text, fnt, fill, bold=True):
 
 # ------------------------------------------------------------------ ground
 def asphalt():
-    s = 1024
+    s = 2048
     n1 = fbm_tiled(s, beta=2.6)
-    n2 = fbm_tiled(s, beta=3.4)
-    base = np.array([76, 76, 74], dtype=np.float32)
-    arr = base[None, None, :] * (0.82 + 0.36 * n1[..., None]) * (0.92 + 0.16 * n2[..., None])
+    n2 = fbm_tiled(s, beta=3.6)
+    n3 = fbm_tiled(s, beta=4.2)
+    base = np.array([74, 74, 72], dtype=np.float32)
+    arr = base[None, None, :] * (0.80 + 0.40 * n1[..., None]) * (0.90 + 0.20 * n2[..., None])
+    arr *= (0.94 + 0.12 * n3[..., None])
     img = img255(arr)
     d = ImageDraw.Draw(img)
-    # faint repair patches
-    for _ in range(5):
+    # oil stains: soft dark blobs
+    ov = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+    for _ in range(9):
         x, y = rng.uniform(0, s), rng.uniform(0, s)
-        w, h = rng.uniform(80, 260), rng.uniform(60, 200)
-        d.rectangle([x, y, x + w, y + h], fill=(62, 62, 60))
-    img = img.filter(ImageFilter.GaussianBlur(1.2))
-    img = speckle(img, 26000, [(150, 150, 146), (48, 48, 46), (110, 108, 100), (190, 188, 180)], 1, 2, alpha=150)
-    # cracks: random walks
+        r = rng.uniform(90, 320)
+        od.ellipse([x - r, y - r * 0.6, x + r, y + r * 0.6], fill=(18, 18, 20, int(rng.uniform(40, 95))))
+    ov = ov.filter(ImageFilter.GaussianBlur(30))
+    img = Image.alpha_composite(img.convert("RGBA"), ov).convert("RGB")
     d = ImageDraw.Draw(img)
-    for _ in range(7):
+    # repair patches with tar seams
+    for _ in range(6):
+        x, y = rng.uniform(0, s), rng.uniform(0, s)
+        w, h = rng.uniform(180, 520), rng.uniform(140, 380)
+        tone = int(rng.uniform(56, 68))
+        d.rectangle([x, y, x + w, y + h], fill=(tone, tone, tone - 2))
+        d.rectangle([x - 6, y - 6, x + w + 6, y + h + 6], outline=(30, 30, 32), width=7)
+    # tar crack sealing (wavy dark lines)
+    for _ in range(8):
         x, y = rng.uniform(0, s), rng.uniform(0, s)
         pts = [(x, y)]
         a = rng.uniform(0, 6.28)
-        for _i in range(14):
-            a += rng.uniform(-0.5, 0.5)
-            x += math.cos(a) * rng.uniform(8, 22); y += math.sin(a) * rng.uniform(8, 22)
+        for _i in range(22):
+            a += rng.uniform(-0.45, 0.45)
+            x += math.cos(a) * rng.uniform(20, 48); y += math.sin(a) * rng.uniform(20, 48)
             pts.append((x, y))
-        d.line(pts, fill=(40, 40, 38), width=2)
-    save("asphalt", img, n2)
+        d.line(pts, fill=(34, 34, 36), width=6)
+    img = img.filter(ImageFilter.GaussianBlur(1.0))
+    img = speckle(img, 90000, [(160, 160, 156), (46, 46, 44), (116, 114, 104), (196, 194, 186), (88, 84, 76)], 1, 3, alpha=170)
+    save("asphalt", img, n3)
+    # roughness: base 0.93, polished wheel bands (two horizontal lanes) smoother
+    rough = 0.90 + 0.10 * n2
+    yy = np.linspace(0, 1, s)[:, None]
+    for c in (0.30, 0.70):
+        rough -= 0.20 * np.exp(-((yy - c) ** 2) / (2 * 0.055 ** 2))
+    save_rough("asphalt", np.clip(rough, 0.55, 1.0))
 
 
 def sidewalk():
     s = 1024
     n1 = fbm_tiled(s, beta=2.4)
-    n2 = fbm_tiled(s, beta=3.2)
-    base = np.array([174, 172, 164], dtype=np.float32)
-    arr = base[None, None, :] * (0.86 + 0.28 * n1[..., None]) * (0.94 + 0.12 * n2[..., None])
+    n2 = fbm_tiled(s, beta=3.6)
+    n3 = fbm_tiled(s, beta=4.4)
+    base = np.array([172, 170, 162], dtype=np.float32)
+    arr = base[None, None, :] * (0.84 + 0.32 * n1[..., None]) * (0.92 + 0.16 * n2[..., None])
+    arr *= (0.95 + 0.10 * n3[..., None])
     img = img255(arr)
     d = ImageDraw.Draw(img)
-    # slab joints: 2x2 slabs per tile
+    # slab joints 2x2 with dark grime line + light chamfer highlight
     for gx in (0, s // 2):
-        d.rectangle([gx - 3, 0, gx + 3, s], fill=(104, 102, 96))
-        d.rectangle([gx + 3, 0, gx + 5, s], fill=(196, 194, 186))
+        d.rectangle([gx - 4, 0, gx + 4, s], fill=(92, 90, 84))
+        d.rectangle([gx + 4, 0, gx + 6, s], fill=(198, 196, 188))
     for gy in (0, s // 2):
-        d.rectangle([0, gy - 3, s, gy + 3], fill=(104, 102, 96))
-        d.rectangle([0, gy + 3, s, gy + 5], fill=(196, 194, 186))
-    img = speckle(img, 9000, [(120, 118, 110), (205, 203, 196), (80, 78, 72)], 1, 2, alpha=130)
-    save("sidewalk", img, n2)
+        d.rectangle([0, gy - 4, s, gy + 4], fill=(92, 90, 84))
+        d.rectangle([0, gy + 4, s, gy + 6], fill=(198, 196, 188))
+    # dark gum spots + faint stains
+    for _ in range(260):
+        x, y = rng.uniform(0, s), rng.uniform(0, s)
+        r = rng.uniform(2, 6)
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(70, 68, 62))
+    img = speckle(img, 16000, [(116, 114, 106), (206, 204, 198), (78, 76, 70), (150, 146, 132)], 1, 2, alpha=140)
+    save("sidewalk", img, n3)
+    rough = 0.88 + 0.12 * n2
+    save_rough("sidewalk", np.clip(rough, 0.7, 1.0))
 
 
 # ------------------------------------------------------------------ walls
@@ -151,7 +184,19 @@ def stucco(name, rgb, beta=2.6, contrast=0.24, streaks=10):
         x = int(rng.uniform(0, s)); ln = int(rng.uniform(s * 0.08, s * 0.4)); wd = int(rng.uniform(2, 7))
         streak[:ln, x:x + wd] += rng.uniform(0.02, 0.07)
     arr *= (1 - streak[..., None])
-    img = speckle(img255(arr), 7000, [(90, 86, 76), (225, 220, 205)], 1, 2, alpha=90)
+    img = speckle(img255(arr), 14000, [(90, 86, 76), (225, 220, 205), (120, 112, 96)], 1, 2, alpha=100)
+    # peeling patches: irregular substrate-coloured blobs with dark edge
+    d = ImageDraw.Draw(img)
+    sub = tuple(max(0, int(c * 0.62)) for c in rgb)
+    for _ in range(4):
+        cx, cy = rng.uniform(0, s), rng.uniform(0, s)
+        pts = []
+        for k in range(9):
+            ang = k * math.pi * 2 / 9
+            rr = rng.uniform(28, 95)
+            pts.append((cx + math.cos(ang) * rr, cy + math.sin(ang) * rr * 0.7))
+        d.polygon(pts, fill=sub)
+        d.line(pts + [pts[0]], fill=tuple(max(0, int(c * 0.45)) for c in rgb), width=3)
     save(name, img, n2)
 
 
@@ -196,7 +241,12 @@ def kawara():
     arr *= (0.86 + 0.28 * n[..., None])
     groove = ((np.arange(s) % tw) < 3).astype(np.float32)
     arr *= (1 - 0.4 * groove[None, :, None])
-    img = speckle(img255(arr), 6000, [(52, 56, 64), (140, 148, 160), (70, 60, 48)], 1, 3, alpha=120)
+    moss = fbm_tiled(s, beta=3.0)
+    mimg = img255(arr)
+    marr = np.asarray(mimg).astype(np.float32)
+    mm = np.clip((moss - 0.62) * 2.2, 0, 0.55)[..., None]
+    marr = marr * (1 - mm) + np.array([86, 102, 66], dtype=np.float32)[None, None, :] * mm
+    img = speckle(img255(marr), 6000, [(52, 56, 64), (140, 148, 160), (70, 60, 48)], 1, 3, alpha=120)
     bump = (np.sin(np.pi * xs) ** 0.9)[None, :] * (0.7 + 0.3 * lip[:, None]) + 0.12 * n
     save("kawara", img, bump)
 
@@ -564,6 +614,136 @@ def leaf_card_jp():
     print("wrote leaf_card_jp (RGBA)")
 
 
+
+
+def canopy_leaves():
+    """RGBA leaf-cluster texture for tree canopies (alpha holes break silhouette)."""
+    s = 1024
+    ov = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    # dark under-mass so gaps read as shadowed interior, not sky holes everywhere
+    base = fbm_tiled(s, beta=3.0)
+    barr = (np.array([30, 44, 20], dtype=np.float32)[None, None, :] * (0.7 + 0.6 * base[..., None]))
+    base_img = img255(barr).convert("RGBA")
+    alpha = np.where(base > 0.42, 235, 120).astype(np.uint8)
+    base_img.putalpha(Image.fromarray(alpha))
+    ov.alpha_composite(base_img)
+    palette = [(52, 84, 32), (68, 106, 40), (40, 68, 26), (88, 124, 54), (60, 94, 36), (76, 112, 48)]
+    for _ in range(9000):
+        x, y = rng.uniform(0, s), rng.uniform(0, s)
+        ln = rng.uniform(16, 42); wd = ln * rng.uniform(0.34, 0.52)
+        ang = rng.uniform(0, math.pi)
+        col = palette[rng.integers(len(palette))]
+        tone = rng.uniform(0.65, 1.3)
+        col = tuple(min(255, int(c * tone)) for c in col) + (255,)
+        dx, dy = math.cos(ang) * ln / 2, math.sin(ang) * ln / 2
+        px, py = -math.sin(ang) * wd / 2, math.cos(ang) * wd / 2
+        mx, my = x + px * 0.3, y + py * 0.3
+        d.polygon([(x - dx, y - dy), (mx, my), (x + dx, y + dy), (x - px, y - py)], fill=col)
+        d.line([(x - dx, y - dy), (x + dx, y + dy)], fill=tuple(min(255, int(c * 0.7)) for c in col[:3]) + (160,), width=2)
+    ov.save(os.path.join(OUT, "canopy_leaves.png"))
+    print("wrote canopy_leaves (RGBA)")
+
+
+def grunge_decal():
+    """Alpha streak texture: dark weathering running down (v=1 top -> transparent)."""
+    w, h = 512, 512
+    alpha = np.zeros((h, w), np.float32)
+    for _ in range(46):
+        x = rng.uniform(0, w)
+        ln = rng.uniform(h * 0.35, h)
+        wd = rng.uniform(5, 26)
+        inten = rng.uniform(0.25, 0.85)
+        x0 = int(max(0, x - wd / 2)); x1 = int(min(w, x + wd / 2))
+        grad = np.linspace(inten, 0, int(ln))[:, None] ** 1.4
+        alpha[:int(ln), x0:x1] = np.maximum(alpha[:int(ln), x0:x1], grad * rng.uniform(0.6, 1.0))
+    # bottom splash darkening
+    splash = np.linspace(0, 0.55, h)[:, None] ** 2
+    alpha = np.maximum(alpha, splash * (0.6 + 0.4 * fbm_tiled(512, beta=3.4)[:h, :w]))
+    rgb_a = np.tile(np.array([52, 50, 46], dtype=np.float32)[None, None, :], (h, w, 1))
+    out = np.dstack([rgb_a, alpha[..., None] * 255]).astype(np.uint8)
+    Image.fromarray(out, "RGBA").save(os.path.join(OUT, "grunge_decal.png"))
+    print("wrote grunge_decal (RGBA)")
+
+
+def window_dressings():
+    # sheer curtain: pale luminous fabric, vertical folds
+    w, h = 256, 320
+    folds = 0.5 + 0.5 * np.sin(np.linspace(0, 22, w)[None, :] + fbm_tiled(h, beta=3.0)[:h, :w] * 2.0)
+    base = np.array([216, 214, 206], dtype=np.float32)
+    arr = base[None, None, :] * (0.72 + 0.38 * folds[..., None])
+    arr *= np.linspace(1.02, 0.82, h)[:, None, None]
+    save("window_curtain", img255(arr))
+    # venetian blinds: horizontal slats, half-open
+    img = Image.new("RGB", (w, h), (196, 196, 192))
+    d = ImageDraw.Draw(img)
+    slat = 16
+    for y0 in range(0, h, slat):
+        t = 0.5 + 0.5 * math.sin(0.9)
+        d.rectangle([0, y0, w, y0 + slat // 2], fill=(222, 222, 218))
+        d.rectangle([0, y0 + slat // 2, w, y0 + slat], fill=(150, 150, 146))
+        d.rectangle([0, y0 + slat - 2, w, y0 + slat], fill=(96, 96, 94))
+    img = speckle(img, 800, [(120, 118, 112), (230, 230, 226)], 1, 2, alpha=70)
+    save("window_blinds", img)
+
+
+def plates_and_details():
+    # kei (yellow) plate
+    w, h = 256, 128
+    img = Image.new("RGB", (w, h), (246, 206, 32))
+    d = ImageDraw.Draw(img)
+    d.rectangle([4, 4, w - 4, h - 4], outline=(20, 20, 20), width=4)
+    ctext(d, (w // 2, 34), "品川580", font(44), (18, 18, 18))
+    ctext(d, (w // 2, 92), "あ 12-34", font(52), (18, 18, 18))
+    save("plate_kei", img)
+    # standard white plate
+    img = Image.new("RGB", (w, h), (242, 242, 240))
+    d = ImageDraw.Draw(img)
+    d.rectangle([4, 4, w - 4, h - 4], outline=(30, 60, 140), width=4)
+    ctext(d, (w // 2, 34), "品川300", font(44), (24, 40, 96))
+    ctext(d, (w // 2, 92), "さ 12-34", font(52), (24, 40, 96))
+    save("plate_white", img)
+    # vending header band (lit top panel)
+    w2, h2 = 512, 140
+    img = Image.new("RGB", (w2, h2), (252, 252, 250))
+    d = ImageDraw.Draw(img)
+    ctext(d, (170, h2 // 2), "のみもの", font(76), (20, 58, 128))
+    d.ellipse([w2 - 120, 24, w2 - 36, 108], fill=(214, 40, 40))
+    d.rectangle([w2 - 120, 60, w2 - 36, 74], fill=(252, 252, 250))
+    save("vending_header", img)
+    # bicycle basket weave
+    s = 256
+    img = Image.new("RGB", (s, s), (52, 54, 58))
+    d = ImageDraw.Draw(img)
+    step = 16
+    for yy in range(0, s, step):
+        for xx in range(0, s, step):
+            if ((xx // step) + (yy // step)) % 2 == 0:
+                d.rectangle([xx, yy, xx + step - 3, yy + step - 3], fill=(96, 100, 106))
+            else:
+                d.rectangle([xx, yy, xx + step - 3, yy + step - 3], fill=(66, 70, 76))
+    save("basket_weave", img, fbm_tiled(s, beta=3.4))
+    # tire tread bump (diagonal grooves)
+    s = 256
+    bump = np.full((s, s), 0.45, np.float32)
+    xs = (np.arange(s)[None, :] + np.arange(s)[:, None]) % 24
+    bump = np.where(xs < 7, 0.12, bump).astype(np.float32)
+    bump += 0.1 * rng.random((s, s)).astype(np.float32)
+    to_img(bump).save(os.path.join(OUT, "tire_bump.png"))
+    print("wrote tire_bump")
+    # bark: vertical fissured streaks
+    s = 512
+    n = fbm_tiled(s, beta=3.2)
+    arr = np.array([92, 74, 56], dtype=np.float32)[None, None, :] * (0.65 + 0.7 * n[..., None])
+    img2 = img255(arr)
+    d = ImageDraw.Draw(img2)
+    for _ in range(90):
+        x = rng.uniform(0, s)
+        pts = [(x + rng.uniform(-6, 6), y) for y in range(0, s, 32)]
+        d.line(pts, fill=(48, 38, 28), width=int(rng.uniform(2, 6)))
+    save("bark", img2, n)
+
+
 if __name__ == "__main__":
     asphalt(); sidewalk()
     stucco("stucco_light", (200, 196, 184))
@@ -586,5 +766,6 @@ if __name__ == "__main__":
     hsign("nameplate", "青山荘", "", (58, 52, 44), (232, 200, 120), w=512, h=128, main_size=72)
     road_signs(); manhole(); noren(); mailbox_front(); posters()
     tactile_pave()
+    canopy_leaves(); grunge_decal(); window_dressings(); plates_and_details()
     canopy_jp(); leaf_card_jp()
     print("ALL JAPAN TEXTURES DONE ->", OUT)
